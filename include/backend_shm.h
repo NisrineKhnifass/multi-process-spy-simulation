@@ -1,13 +1,19 @@
 #ifndef BACKEND_SHM_H
 #define BACKEND_SHM_H
 
+#define NB_CHARACTER 132
 #include "spy_monitor_api.h"
 
 /**
  * YOU MUST design your own structure!
  */
 typedef struct {
-	
+    simulation_state_t global_state;
+    character_info_t characters[NB_CHARACTER];
+
+    simulation_stats_t statistics;
+    log_entry_t *events;
+ 	
 } shm_model_t;
 
 /**
