@@ -6,8 +6,21 @@
 /**
  * YOU MUST design your own structure!
  */
+
 typedef struct {
-	
+    building_info_t building[7][7];
+} city;
+
+typedef struct {
+    position_t position;
+    char * message;
+} mailbox;
+
+typedef struct {
+	city my_city;
+    mailbox my_mailbox;
+    
+
 } shm_model_t;
 
 /**
