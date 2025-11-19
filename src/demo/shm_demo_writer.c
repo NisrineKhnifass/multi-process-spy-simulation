@@ -10,7 +10,7 @@
  * Build (macOS):
  *   clang -std=c11 -O2 -Wall -Wextra shm_demo_writer.c backend_shm_example.c -o shm_demo_writer -pthread
  */
-
+#define _DEFAULT_SOURCE
 #include "backend_shm_example.h"
 #include "spy_monitor_api.h"  /* for turn_to_time(), simulation_stats_t */
 #include <stdio.h>
