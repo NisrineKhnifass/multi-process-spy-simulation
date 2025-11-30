@@ -4,7 +4,7 @@
 
 #define SHM_MAGIC_NUMBER   0xDEADBEEF
 #define LOG_CAPACITY       1000
-#define NB_CHARACTER 132
+#define NB_CHARACTERS 132
 #define MAILBOX_MSG_MAX_LEN 256
 
 #include "spy_monitor_api.h"
