@@ -1,4 +1,5 @@
 #include "backend_shm.h"
+#include "spy_monitor_api.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -90,4 +91,23 @@ spy_monitor_api_t *backend_shm_create_api(void) {
 
     /* Build the API */
     return create_api_from_shm(shm);
+}
+
+/**
+ * DUMMY EXAMPLE: always returns "no building"
+ *
+ * TODO: You MUST implement real building/city access
+ *
+ * Note: position_t is defined in spy_monitor_api.h
+ */
+static int get_building_at(void *context, position_t pos,
+                                building_info_t *building) {
+                                    
+    if (!context || !building) return -1;
+
+    /* Dummy data: empty city */
+    building->type = BUILDING_NONE;
+    building->capacity = 0;
+
+    return 0;
 }

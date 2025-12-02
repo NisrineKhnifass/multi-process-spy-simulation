@@ -33,7 +33,12 @@ typedef struct {
 
 typedef struct {
     uint32_t magic_number;
+    uint32_t current_turn;
     atomic_bool shutdown_requested;
+    bool     is_running;
+    atomic_uchar day;
+    atomic_uchar hour;
+    atomic_uchar minute;
 
     simulation_state_t global_state;
     simulation_stats_t statistics;
