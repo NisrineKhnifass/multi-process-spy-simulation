@@ -17,6 +17,7 @@ static inline void set_nosys(void) {
     errno = ENOSYS; /* Function not implemented */
 }
 
+
 /* ------------------------------------------------------------------ */
 /* SHM management stubs (to be implemented).                          */
 /* ------------------------------------------------------------------ */
@@ -59,6 +60,38 @@ bool shm_check_integrity(const shm_model_t *shm) {
 struct spy_monitor_api *create_api_from_shm(shm_model_t *shm) {
     /* TODO */
     return NULL;
+}
+
+/* -------------------------------------------------------------------------- */
+/* API Adapter: implementation of the API functions                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * DUMMY EXAMPLE: returns a minimal state
+ *
+ * TODO: You MUST implement this function to ACTUALLY read values
+ * from your shared memory using proper synchronization
+ */
+static int get_simulation_state(void *context, simulation_state_t *state) {
+    shm_model_t *shm = (shm_model_t *)context;
+    sem_wait(&shm->mutex);
+    if (!shm || !state) return -1;
+    if (!shm_check_integrity(shm)) return -1;
+
+    /* WARNING: No synchronization in this example! */
+    state->current_turn = shm->current_turn;
+    state->day=shm->day;
+    state->hour=shm->hour;
+    state->minute=shm->minute;
+    state->is_running = shm->is_running;
+    state->network_dissolved = false;
+    state->stats=shm->global_state;
+
+
+    /* Basic time calculation (must be improved) */
+    turn_to_time(state->current_turn, &state->day, &state->hour, &state->minute);
+
+    return 0;
 }
 
 /**

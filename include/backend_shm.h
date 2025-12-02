@@ -9,27 +9,16 @@
 
 #include "spy_monitor_api.h"
 #include <stdatomic.h>
-#include <pthread.h>
-
+//#include <pthread.h>
+#include <semaphore.h>
 
 /**
  * YOU MUST design your own structure!
- */
-
-typedef struct {
-    building_info_t building[7][7];
-} city;
-
-typedef struct {
-    position_t position;
-    char * message;
-} mailbox;
+*/
 
 typedef struct {
 	city my_city;
     mailbox my_mailbox;
-    
-
     building_info_t building[7][7];
 } city_t;
 
@@ -46,27 +35,29 @@ typedef struct {
 } log_t;
 
 typedef struct {
+    uint32_t current_turn;
+    bool     is_running;
+    atomic_uchar day;
+    atomic_uchar hour;
+    atomic_uchar minute;
     uint32_t magic_number;
+
     atomic_bool shutdown_requested;
 
     simulation_state_t global_state;
     simulation_stats_t statistics;
-
     city_t city;
     character_info_t characters[NB_CHARACTERS];
-
     mailbox_t mailbox;
-
-    log_t log;   
+    log_t log;
+    sem_t mutex;    
 
     //on met un mutex la ou plusieur processus écrivent
 
-    pthread_mutex_t state_mutex; // car plusieurs processus peuvent modifier l'état
-    pthread_mutex_t city_mutex; // car plusieur processus modifie la ville en même temps
-    pthread_mutex_t characters_mutex;
-    pthread_mutex_t logs_mutex;
-
- 	
+    // pthread_mutex_t state_mutex; // car plusieurs processus peuvent modifier l'état
+    // pthread_mutex_t city_mutex; // car plusieur processus modifie la ville en même temps
+    // pthread_mutex_t characters_mutex;
+    // pthread_mutex_t logs_mutex;
 } shm_model_t;
 
 /**
