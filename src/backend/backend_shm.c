@@ -74,9 +74,9 @@ struct spy_monitor_api *create_api_from_shm(shm_model_t *shm) {
  */
 static int get_simulation_state(void *context, simulation_state_t *state) {
     shm_model_t *shm = (shm_model_t *)context;
-    sem_wait(&shm->mutex);
     if (!shm || !state) return -1;
     if (!shm_check_integrity(shm)) return -1;
+    sem_wait(&shm->mutex);//Verouille 
 
     /* WARNING: No synchronization in this example! */
     state->current_turn = shm->current_turn;
@@ -90,7 +90,7 @@ static int get_simulation_state(void *context, simulation_state_t *state) {
 
     /* Basic time calculation (must be improved) */
     turn_to_time(state->current_turn, &state->day, &state->hour, &state->minute);
-
+    sem_post(&shm->mutex);//libére
     return 0;
 }
 
