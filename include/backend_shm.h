@@ -1,7 +1,16 @@
 #ifndef BACKEND_SHM_H
 #define BACKEND_SHM_H
 
+
+#define SHM_MAGIC_NUMBER   0xDEADBEEF
+#define LOG_CAPACITY       1000
+#define NB_CHARACTERS 132
+#define MAILBOX_MSG_MAX_LEN 256
+
 #include "spy_monitor_api.h"
+#include <stdatomic.h>
+#include <pthread.h>
+
 
 /**
  * YOU MUST design your own structure!
@@ -21,6 +30,43 @@ typedef struct {
     mailbox my_mailbox;
     
 
+    building_info_t building[7][7];
+} city_t;
+
+typedef struct {
+    position_t position;
+    char message[MAILBOX_MSG_MAX_LEN];
+    bool has_message;
+} mailbox_t;
+
+typedef struct {
+    log_entry_t logs[LOG_CAPACITY]; //tamoon circulaire
+    size_t log_head; // index sur la prochaine écriture , tampon circulaire
+    size_t log_count; //nombre d'entree valide
+} log_t;
+
+typedef struct {
+    uint32_t magic_number;
+    atomic_bool shutdown_requested;
+
+    simulation_state_t global_state;
+    simulation_stats_t statistics;
+
+    city_t city;
+    character_info_t characters[NB_CHARACTERS];
+
+    mailbox_t mailbox;
+
+    log_t log;   
+
+    //on met un mutex la ou plusieur processus écrivent
+
+    pthread_mutex_t state_mutex; // car plusieurs processus peuvent modifier l'état
+    pthread_mutex_t city_mutex; // car plusieur processus modifie la ville en même temps
+    pthread_mutex_t characters_mutex;
+    pthread_mutex_t logs_mutex;
+
+ 	
 } shm_model_t;
 
 /**

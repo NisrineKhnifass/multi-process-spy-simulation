@@ -20,7 +20,7 @@
  *   -g, --no-grid           Disable grid display
  *   -b, --no-healthbars     Disable health bars
  */
-
+#define _DEFAULT_SOURCE
 #include "spy_monitor.h"
 #include "spy_monitor_api.h"
 
