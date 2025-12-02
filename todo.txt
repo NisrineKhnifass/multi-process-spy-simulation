@@ -1,0 +1,10 @@
+J2 - Backend minimal (début S3)
+    ENSICAEN 13
+    Systèmes d’exploitation 2025-2026
+    □ SHM créée/attachée/détachée/détruite (fonctions présentes).
+    □ API : au moins ces 4 fonctions opérationnelles :
+    1. get_simulation_state()
+    2. get_building_at()
+    3. get_total_characters()
+    4. get_character_by_index()
+    □ Le monitor s’affiche et parcourt la carte sans crash.
