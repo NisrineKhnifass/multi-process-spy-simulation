@@ -17,8 +17,6 @@
 */
 
 typedef struct {
-	city my_city;
-    mailbox my_mailbox;
     building_info_t building[7][7];
 } city_t;
 
@@ -84,6 +82,8 @@ int shm_destroy(shm_model_t *shm);
  * @brief Basic integrity check.
  */
 bool shm_check_integrity(const shm_model_t *shm);
+
+static int get_simulation_state(void *context, simulation_state_t *state) {
 
 /**
  * Forward declaration for the monitor API.

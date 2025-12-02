@@ -1,4 +1,5 @@
 #include "backend_shm.h"
+#include "spy_monitor_api.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -76,21 +77,19 @@ static int get_simulation_state(void *context, simulation_state_t *state) {
     shm_model_t *shm = (shm_model_t *)context;
     if (!shm || !state) return -1;
     if (!shm_check_integrity(shm)) return -1;
-    sem_wait(&shm->mutex);//Verouille 
+    sem_wait(&shm->mutex); //Verouille 
 
-    /* WARNING: No synchronization in this example! */
     state->current_turn = shm->current_turn;
     state->day=shm->day;
     state->hour=shm->hour;
     state->minute=shm->minute;
     state->is_running = shm->is_running;
     state->network_dissolved = false;
-    state->stats=shm->global_state;
-
+    state->stats=shm->statistics;
 
     /* Basic time calculation (must be improved) */
     turn_to_time(state->current_turn, &state->day, &state->hour, &state->minute);
-    sem_post(&shm->mutex);//libére
+    sem_post(&shm->mutex); //libére
     return 0;
 }
 
