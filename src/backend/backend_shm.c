@@ -26,7 +26,7 @@ shm_model_t *shm_create(void) {
     int shmd;
     shm_model_t *shm;
     
-    shmd = shm_open(SHM_NAME, O_CREAT|O_RDWR, S_IRUSR|S_IWUSR);
+    shmd = shm_open(SHM_NAME, O_CREAT|O_RDWR|O_EXCL, 0666);
     if (shmd == -1) {
         perror("shm_open");
         return NULL;
@@ -67,9 +67,16 @@ shm_model_t *shm_attach(void) {
 }
 
 int shm_detach(shm_model_t *shm) {
-    (void)shm;
-    set_nosys();
-    return -1;
+    if (shm == NULL) {
+        return -1;
+    }
+
+    if (munmap(shm, sizeof(shm_model_t)) == -1) {
+        perror("munmap");
+        return -1;
+    }
+
+    return 0;
 }
 
 int shm_destroy(shm_model_t *shm) {
