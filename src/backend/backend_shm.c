@@ -23,8 +23,42 @@ static inline void set_nosys(void) {
 /* ------------------------------------------------------------------ */
 
 shm_model_t *shm_create(void) {
-    set_nosys();
-    return NULL;
+    int shmd;
+    shm_model_t *shm;
+    
+    shmd = shm_open(SHM_NAME, O_CREAT|O_RDWR, S_IRUSR|S_IWUSR);
+    if (shmd == -1) {
+        perror("shm_open");
+        return NULL;
+    }
+
+    if (ftruncate(shmd, sizeof(shm_model_t)) == -1) {
+        perror("ftruncate");
+        close(shmd);
+        shm_unlink(SHM_NAME);
+        return NULL;
+    }
+
+    shm = mmap(NULL, sizeof(shm_model_t), PROT_READ | PROT_WRITE, MAP_SHARED, shmd, 0);
+    close(shmd);
+
+    if (shm == MAP_FAILED) {
+        perror("mmap");
+        shm_unlink(SHM_NAME);
+        return NULL;
+    }
+
+    memset(shm, 0, sizeof(shm_model_t));
+    shm->magic_number = SHM_MAGIC_NUMBER;
+
+    if (sem_init(&shm->mutex, 1, 1) == -1) {
+        perror("sem_init");
+        shm_detach(shm);
+        shm_unlink(SHM_NAME);
+        return NULL;
+    }
+
+    return shm;
 }
 
 shm_model_t *shm_attach(void) {

@@ -1,6 +1,7 @@
 #ifndef BACKEND_SHM_H
 #define BACKEND_SHM_H
 
+#define SHM_NAME "/spy_simulation_shm"
 
 #define SHM_MAGIC_NUMBER   0xDEADBEEF
 #define LOG_CAPACITY       1000
