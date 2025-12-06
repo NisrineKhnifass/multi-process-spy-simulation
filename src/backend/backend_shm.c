@@ -111,3 +111,35 @@ static int get_building_at(void *context, position_t pos,
 
     return 0;
 }
+
+/**
+ * @brief Obtient le nombre total de personnages
+ * 
+ * @details La fonction compte uniquement les personnages vivants (santé > 0 et ID valide)
+ * 
+ * @note L'accès au tableau de characters de la mémoire partagée est protégé par le sémaphore
+ * 
+ * @param context Pointeur générique vers la structure shm
+ * 
+ * @return Le nombre total de personnage actif
+ */
+static int get_total_characters(void *context) {
+    if (!context) return -1;
+
+    shm_model_t *shm = (shm_model_t *)context;
+    int count = 0;
+
+    if (sem_wait(&shm->mutex) != 0) {
+        return -1;
+    }
+
+    for (size_t i = 0; i < NB_CHARACTERS; i++) {
+        if (shm->characters[i].id > 0 && shm->characters[i].health > 0) {
+            count++;
+        }
+    }
+
+    sem_post(&shm->mutex);
+
+    return count;
+}
