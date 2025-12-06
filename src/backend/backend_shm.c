@@ -80,9 +80,19 @@ int shm_detach(shm_model_t *shm) {
 }
 
 int shm_destroy(shm_model_t *shm) {
-    (void)shm;
-    set_nosys();
-    return -1;
+    if (shm == NULL) {
+        return -1;
+    }
+
+    sem_destroy(&shm->mutex);
+    shm_detach(shm);
+
+    if (shm_unlink(SHM_NAME) == -1) {
+        perror("shm_unlink");
+        return -1;
+    }
+
+    return 0;
 }
 
 bool shm_check_integrity(const shm_model_t *shm) {
