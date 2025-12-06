@@ -45,6 +45,14 @@ int shm_destroy(shm_model_t *shm) {
 }
 
 bool shm_check_integrity(const shm_model_t *shm) {
+    if (shm == NULL) {
+        return false;
+    }
+
+    if (shm->magic_number == SHM_MAGIC_NUMBER) {
+        return true;
+    }
+
     return false;
 }
 
