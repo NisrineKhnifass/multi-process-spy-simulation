@@ -28,7 +28,7 @@ shm_model_t *shm_create(void) {
     
     shmd = shm_open(SHM_NAME, O_CREAT|O_RDWR|O_EXCL, 0666);
     if (shmd == -1) {
-        perror("shm_open");
+        perror("shm_open (shm_create)");
         return NULL;
     }
 
@@ -43,7 +43,7 @@ shm_model_t *shm_create(void) {
     close(shmd);
 
     if (shm == MAP_FAILED) {
-        perror("mmap");
+        perror("mmap (shm_create)");
         shm_unlink(SHM_NAME);
         return NULL;
     }
@@ -62,7 +62,25 @@ shm_model_t *shm_create(void) {
 }
 
 shm_model_t *shm_attach(void) {
-    set_nosys();
+    int shmd;
+    shm_model_t *shm;
+
+    shmd = shm_open(SHM_NAME, O_RDWR, 0666);
+
+    if (shmd == -1) {
+        perror("shm_open (shm_attach)");
+        return NULL;
+    }
+
+    shm = mmap(NULL, sizeof(shm_model_t), PROT_READ | PROT_WRITE, MAP_SHARED, shmd, 0);
+    close(shmd);
+
+    if (shm == MAP_FAILED) {
+        perror("mmap (shm_attach)");
+        shm_unlink(SHM_NAME);
+        return NULL;
+    }
+
     return NULL;
 }
 
