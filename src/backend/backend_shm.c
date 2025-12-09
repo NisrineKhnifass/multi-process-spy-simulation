@@ -220,3 +220,44 @@ static int get_total_characters(void *context) {
 
     return count;
 }
+
+
+
+
+/**
+ * @brief Obtient les informations d'un personnage par son ID
+ * 
+ * @details La fonction recherche le personnage correspondant à l'ID fourni
+ *          dans le tableau de personnages de la mémoire partagée.
+ * 
+ * @note L'accès au tableau de personnages est protégé par le sémaphore
+ * 
+ * @param context Pointeur générique vers la structure shm
+ * @param id ID du personnage à rechercher
+ * @param character Pointeur vers la structure character_info_t où les informations seront stockées
+ * 
+ * @return 
+ *  - 0 si le personnage a été trouvé et les informations ont été copiées
+ *  - -1 si le contexte est invalide, le personnage n'a pas été trouvé, ou une erreur s'est produite
+ */
+static int impl_get_character_by_id(void *context, uint32_t id,
+                                   character_info_t *character) {
+    if (!context || !character) return -1;
+
+    shm_model_t *shm = (shm_model_t *)context;
+
+    if (sem_wait(&shm->mutex) != 0) {
+        return -1;
+    }
+
+    for (size_t i = 0; i < NB_CHARACTERS; i++) {
+        if (shm->characters[i].id == id) {
+            *character = shm->characters[i];
+            sem_post(&shm->mutex);
+            return 0;
+        }
+    }
+
+    sem_post(&shm->mutex);
+    return -1;
+}
