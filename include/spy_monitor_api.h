@@ -141,7 +141,8 @@ typedef struct {
     uint32_t         id;
     character_type_t type;
     position_t       position;
-    position_t       home;            /* Home position. */
+    position_t      /* ===== LOG ADDITION (optional for the monitor) ===== */
+     home;            /* Home position. */
     position_t       workplace;       /* Workplace position (citizens). */
     health_status_t  health;
     uint8_t          health_points;   /* 0..10 (inclusive). */
@@ -229,7 +230,10 @@ typedef struct spy_monitor_api {
     int (*add_log_entry)(void *context, event_type_t type, const char *message);
 
     /* ===== LIFECYCLE =====
-     * The monitor will call destroy(api) when it no longer needs the backend.
+     * The monitor wi
+
+typedef struct {
+ll call destroy(api) when it no longer needs the backend.
      * The implementation must free any heap allocations and detach resources.
      */
     void (*destroy)(struct spy_monitor_api *api);

@@ -1,9 +1,5 @@
 #include "backend_shm.h"
 #include "spy_monitor_api.h"
-
-
-
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +10,14 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static void myturn_to_time(uint32_t turn, uint8_t *day, uint8_t *hour, uint8_t *minute) {
+    if (!day || !hour || !minute) return;
+    const uint32_t total_minutes = turn * 10U;
+    *day = (uint8_t)(total_minutes / (24U*60U));
+    const uint32_t remaining = total_minutes % (24U*60U);
+    *hour = (uint8_t)(remaining / 60U);
+    *minute = (uint8_t)(remaining % 60U);
+}
 
 /* ------------------------------------------------------------------ */
 /* Small internal helper                                               */
@@ -151,7 +155,20 @@ bool shm_check_integrity(const shm_model_t *shm) {
     return false;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Internal API creation function                                             */
+/* -------------------------------------------------------------------------- */
 
+/**
+ * @brief Creates the API structure from shared memory
+ *
+ * Initializes all function pointers with our dummy implementations.
+ */
+struct spy_monitor_api *create_api_from_shm(shm_model_t *shm) {
+    /* TODO */
+    (void)shm;
+    return NULL;
+}
 
 /**
  * Function called by the monitor to obtain the API
@@ -226,7 +243,7 @@ static int get_simulation_state(void *context, simulation_state_t *state) {
  */
 static int get_building_at(void *context, position_t pos,
                                 building_info_t *building) {
-
+    (void)pos;
     if (!context || !building) return -1;
 
     shm_model_t *shm = (shm_model_t *)context;
@@ -248,6 +265,32 @@ static int get_building_at(void *context, position_t pos,
     return 0;
 }
 
+/**
+ * DUMMY EXAMPLE: returns a minimal state
+ *
+ * TODO: You MUST implement this function to ACTUALLY read values
+ * from your shared memory using proper synchronization
+ */
+static int get_simulation_state(void *context, simulation_state_t *state) {
+    (void)state;
+    shm_model_t *shm = (shm_model_t *)context;
+    if (!shm || !state) return -1;
+    if (!shm_check_integrity(shm)) return -1;
+    sem_wait(&shm->mutex); //Verouille 
+
+    state->current_turn = shm->current_turn;
+    state->day=shm->day;
+    state->hour=shm->hour;
+    state->minute=shm->minute;
+    state->is_running = shm->is_running;
+    state->network_dissolved = false;
+    state->stats=shm->statistics;
+
+    /* Basic time calculation (must be improved) */
+    myturn_to_time(state->current_turn, &state->day, &state->hour, &state->minute);
+    sem_post(&shm->mutex); //libére
+    return 0;
+}
 
 /**
  * @brief Obtient le nombre total de personnages
