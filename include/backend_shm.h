@@ -64,9 +64,11 @@ typedef struct {
  	
 } shm_model_t;
 
+
 /**
  * @brief Creates the shared memory segment (simulation side).
  */
+
 shm_model_t *shm_create(void);
 
 /**
@@ -112,7 +114,7 @@ struct spy_monitor_api *create_api_from_shm(shm_model_t *shm);
  * 
  * @return Le nombre total de personnage actif
  */
-static int get_total_characters(void *context) ;
+/*static int get_total_characters(void *context) ;*/
 
 
 
@@ -132,8 +134,8 @@ static int get_total_characters(void *context) ;
  *  - 0 si le personnage a été trouvé et les informations ont été copiées
  *  - -1 si le contexte est invalide, le personnage n'a pas été trouvé, ou une erreur s'est produite
  */
-static int impl_get_character_by_id(void *context, uint32_t id,
-                                   character_info_t *character);
+/*static int get_character_by_id(void *context, uint32_t id,
+                                   character_info_t *character);*/
 
 #endif /* BACKEND_SHM_H */
 
