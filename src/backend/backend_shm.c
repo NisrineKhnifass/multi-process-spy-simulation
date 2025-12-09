@@ -22,10 +22,10 @@ static void myturn_to_time(uint32_t turn, uint8_t *day, uint8_t *hour, uint8_t *
 /* ------------------------------------------------------------------ */
 /* Small internal helper                                               */
 /* ------------------------------------------------------------------ */
+
 static inline void set_nosys(void) {
     errno = ENOSYS; /* Function not implemented */
 }
-
 
 /* Local version of turn_to_time for student apps */
 #define turn_to_time ____turn_to_time_local
@@ -49,8 +49,6 @@ static void turn_to_time(uint32_t turn, uint8_t *day, uint8_t *hour, uint8_t *mi
 /* ------------------------------------------------------------------ */
 /* SHM management stubs (to be implemented).                          */
 /* ------------------------------------------------------------------ */
-
-
 
 shm_model_t *shm_create(void) {
     int shmd;
@@ -165,10 +163,30 @@ bool shm_check_integrity(const shm_model_t *shm) {
  * Initializes all function pointers with our dummy implementations.
  */
 struct spy_monitor_api *create_api_from_shm(shm_model_t *shm) {
-    /* TODO */
-    (void)shm;
-    return NULL;
+    if (!shm) return NULL;
+
+    spy_monitor_api_t *api = malloc(sizeof(*api));
+    if (!api) return NULL;
+
+    api->context = shm;
+    api->impl_name = "minimal-backend";
+
+    api->get_simulation_state = get_simulation_state;
+    api->get_building_at = get_building_at;
+    api->get_total_characters = get_total_characters;
+    api->get_character_by_index = get_character_by_index;
+
+    api->get_characters_count_at = NULL;
+    api->get_character_by_id = NULL;
+    api->get_log_count = NULL;
+    api->get_log_entry = NULL;
+    api->add_log_entry = NULL;
+    api->destroy = NULL;
+
+    return api;
+
 }
+
 
 /**
  * Function called by the monitor to obtain the API
@@ -208,38 +226,18 @@ spy_monitor_api_t *backend_shm_create_api(void) {
 /* -------------------------------------------------------------------------- */
 
 /**
- * DUMMY EXAMPLE: returns a minimal state
+ * @brief Récupère les informations d'un bâtiment à une position donnée
  *
- * TODO: You MUST implement this function to ACTUALLY read values
- * from your shared memory using proper synchronization
- */
-static int get_simulation_state(void *context, simulation_state_t *state) {
-    shm_model_t *shm = (shm_model_t *)context;
-    if (!shm || !state) return -1;
-    if (!shm_check_integrity(shm)) return -1;
-    sem_wait(&shm->mutex); //Verouille 
-
-    state->current_turn = shm->current_turn;
-    state->day=shm->day;
-    state->hour=shm->hour;
-    state->minute=shm->minute;
-    state->is_running = shm->is_running;
-    state->network_dissolved = false;
-    state->stats=shm->statistics;
-
-    /* Basic time calculation (must be improved) */
-    turn_to_time(state->current_turn, &state->day, &state->hour, &state->minute);
-    sem_post(&shm->mutex); //libére
-    return 0;
-}
-
-
-/**
- * DUMMY EXAMPLE: always returns "no building"
+ * @details Cette fonction accède à la grille de la ville dans la mémoire partagée
+ * et copie les données du bâtiment situé aux coordonnées (x, y).
  *
- * TODO: You MUST implement real building/city access
+ * @note L'accès est protégé par le sémaphore principal de la structure shm.
  *
- * Note: position_t is defined in spy_monitor_api.h
+ * @param context Pointeur générique vers la structure shm
+ * @param pos Coordonnées (x, y) du bâtiment à consulter
+ * @param building Pointeur vers la structure où stocker les informations
+ *
+ * @return 0 en cas de succès, -1 si erreur (contexte nul ou erreur sémaphore)
  */
 static int get_building_at(void *context, position_t pos,
                                 building_info_t *building) {
@@ -266,10 +264,18 @@ static int get_building_at(void *context, position_t pos,
 }
 
 /**
- * DUMMY EXAMPLE: returns a minimal state
+ * @brief Récupère l'état global courant de la simulation
  *
- * TODO: You MUST implement this function to ACTUALLY read values
- * from your shared memory using proper synchronization
+ * @details Lit les informations temporelles (tour, jour, heure) et les indicateurs
+ * de statut (simulation active, statistiques) depuis la mémoire partagée.
+ * Effectue également la conversion du nombre de tours en temps lisible.
+ *
+ * @note La lecture est atomique grâce au verrouillage du sémaphore.
+ *
+ * @param context Pointeur générique vers la structure shm
+ * @param state Pointeur vers la structure de destination pour l'état
+ *
+ * @return 0 en cas de succès, -1 si le contexte est invalide ou corrompu
  */
 static int get_simulation_state(void *context, simulation_state_t *state) {
     (void)state;
@@ -324,9 +330,6 @@ static int get_total_characters(void *context) {
     return count;
 }
 
-
-
-
 /**
  * @brief Obtient les informations d'un personnage par son ID
  * 
@@ -365,6 +368,22 @@ static int get_character_by_id(void *context, uint32_t id,
     return -1;
 }
 
+
+/**
+ * @brief Récupère les informations d'un personnage via son index dans le tableau
+ *
+ * @details Accède directement à l'emplacement spécifié dans le tableau `characters`
+ * de la mémoire partagée. Cette fonction est utile pour itérer sur l'ensemble
+ * des personnages, quel que soit leur ID.
+ *
+ * @note Vérifie les bornes du tableau et protège la lecture par sémaphore.
+ *
+ * @param context Pointeur générique vers la structure shm
+ * @param index Index dans le tableau (de 0 à NB_CHARACTERS - 1)
+ * @param character Pointeur vers la structure où copier les données
+ *
+ * @return 0 en cas de succès, -1 si l'index est hors limites ou erreur contexte
+ */
 static int get_character_by_index(void *context, int index,
                                   character_info_t *character) {
     if (!context || !character) return -1;
@@ -379,39 +398,4 @@ static int get_character_by_index(void *context, int index,
     sem_post(&shm->mutex);
 
     return 0;
-}
-
-
-/* -------------------------------------------------------------------------- */
-/* Internal API creation function                                             */
-/* -------------------------------------------------------------------------- */
-
-/**
- * @brief Creates the API structure from shared memory
- *
- * Initializes all function pointers with our dummy implementations.
- */
-struct spy_monitor_api *create_api_from_shm(shm_model_t *shm) {
-    if (!shm) return NULL;
-
-    spy_monitor_api_t *api = malloc(sizeof(*api));
-    if (!api) return NULL;
-
-    api->context = shm;
-    api->impl_name = "minimal-backend";
-
-    api->get_simulation_state = get_simulation_state;
-    api->get_building_at = get_building_at;
-    api->get_total_characters = get_total_characters;
-    api->get_character_by_index = get_character_by_index;
-
-    api->get_characters_count_at = NULL;
-    api->get_character_by_id = NULL;
-    api->get_log_count = NULL;
-    api->get_log_entry = NULL;
-    api->add_log_entry = NULL;
-    api->destroy = NULL;
-
-    return api;
-
 }
