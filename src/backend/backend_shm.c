@@ -1,6 +1,5 @@
 #include "backend_shm.h"
 #include "spy_monitor_api.h"
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +10,15 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static void myturn_to_time(uint32_t turn, uint8_t *day, uint8_t *hour, uint8_t *minute) {
+    if (!day || !hour || !minute) return;
+    const uint32_t total_minutes = turn * 10U;
+    *day = (uint8_t)(total_minutes / (24U*60U));
+    const uint32_t remaining = total_minutes % (24U*60U);
+    *hour = (uint8_t)(remaining / 60U);
+    *minute = (uint8_t)(remaining % 60U);
+}
+
 /* ------------------------------------------------------------------ */
 /* Small internal helper                                               */
 /* ------------------------------------------------------------------ */
@@ -18,34 +26,110 @@ static inline void set_nosys(void) {
     errno = ENOSYS; /* Function not implemented */
 }
 
-
 /* ------------------------------------------------------------------ */
 /* SHM management stubs (to be implemented).                          */
 /* ------------------------------------------------------------------ */
 
 shm_model_t *shm_create(void) {
-    set_nosys();
-    return NULL;
+    int shmd;
+    shm_model_t *shm;
+    
+    shmd = shm_open(SHM_NAME, O_CREAT|O_RDWR|O_EXCL, 0666);
+    if (shmd == -1) {
+        perror("shm_open (shm_create)");
+        return NULL;
+    }
+
+    if (ftruncate(shmd, sizeof(shm_model_t)) == -1) {
+        perror("ftruncate");
+        close(shmd);
+        shm_unlink(SHM_NAME);
+        return NULL;
+    }
+
+    shm = mmap(NULL, sizeof(shm_model_t), PROT_READ | PROT_WRITE, MAP_SHARED, shmd, 0);
+    close(shmd);
+
+    if (shm == MAP_FAILED) {
+        perror("mmap (shm_create)");
+        shm_unlink(SHM_NAME);
+        return NULL;
+    }
+
+    memset(shm, 0, sizeof(shm_model_t));
+    shm->magic_number = SHM_MAGIC_NUMBER;
+
+    if (sem_init(&shm->mutex, 1, 1) == -1) {
+        perror("sem_init");
+        shm_detach(shm);
+        shm_unlink(SHM_NAME);
+        return NULL;
+    }
+
+    return shm;
 }
 
 shm_model_t *shm_attach(void) {
-    set_nosys();
-    return NULL;
+    int shmd;
+    shm_model_t *shm;
+
+    shmd = shm_open(SHM_NAME, O_RDWR, 0666);
+
+    if (shmd == -1) {
+        perror("shm_open (shm_attach)");
+        return NULL;
+    }
+
+    shm = mmap(NULL, sizeof(shm_model_t), PROT_READ | PROT_WRITE, MAP_SHARED, shmd, 0);
+    close(shmd);
+
+    if (shm == MAP_FAILED) {
+        perror("mmap (shm_attach)");
+        shm_unlink(SHM_NAME);
+        return NULL;
+    }
+
+    return shm;
 }
 
 int shm_detach(shm_model_t *shm) {
-    (void)shm;
-    set_nosys();
-    return -1;
+    if (shm == NULL) {
+        return -1;
+    }
+
+    if (munmap(shm, sizeof(shm_model_t)) == -1) {
+        perror("munmap");
+        return -1;
+    }
+
+    return 0;
 }
 
 int shm_destroy(shm_model_t *shm) {
-    (void)shm;
-    set_nosys();
-    return -1;
+    if (shm == NULL) {
+        return -1;
+    }
+
+    sem_destroy(&shm->mutex);
+    shm_detach(shm);
+
+    if (shm_unlink(SHM_NAME) == -1) {
+        perror("shm_unlink");
+        return -1;
+    }
+
+    return 0;
 }
 
 bool shm_check_integrity(const shm_model_t *shm) {
+    if (shm == NULL) {
+        return false;
+    }
+
+    if (shm->magic_number == SHM_MAGIC_NUMBER) {
+        return true;
+    }
+
     return false;
 }
 
@@ -60,37 +144,8 @@ bool shm_check_integrity(const shm_model_t *shm) {
  */
 struct spy_monitor_api *create_api_from_shm(shm_model_t *shm) {
     /* TODO */
+    (void)shm;
     return NULL;
-}
-
-/* -------------------------------------------------------------------------- */
-/* API Adapter: implementation of the API functions                      */
-/* -------------------------------------------------------------------------- */
-
-/**
- * DUMMY EXAMPLE: returns a minimal state
- *
- * TODO: You MUST implement this function to ACTUALLY read values
- * from your shared memory using proper synchronization
- */
-static int get_simulation_state(void *context, simulation_state_t *state) {
-    shm_model_t *shm = (shm_model_t *)context;
-    if (!shm || !state) return -1;
-    if (!shm_check_integrity(shm)) return -1;
-    sem_wait(&shm->mutex); //Verouille 
-
-    state->current_turn = shm->current_turn;
-    state->day=shm->day;
-    state->hour=shm->hour;
-    state->minute=shm->minute;
-    state->is_running = shm->is_running;
-    state->network_dissolved = false;
-    state->stats=shm->statistics;
-
-    /* Basic time calculation (must be improved) */
-    turn_to_time(state->current_turn, &state->day, &state->hour, &state->minute);
-    sem_post(&shm->mutex); //libére
-    return 0;
 }
 
 /**
@@ -122,4 +177,123 @@ spy_monitor_api_t *backend_shm_create_api(void) {
 
     /* Build the API */
     return create_api_from_shm(shm);
+}
+
+/**
+ * DUMMY EXAMPLE: always returns "no building"
+ *
+ * TODO: You MUST implement real building/city access
+ *
+ * Note: position_t is defined in spy_monitor_api.h
+ */
+static int get_building_at(void *context, position_t pos,
+                                building_info_t *building) {
+    (void)pos;
+    if (!context || !building) return -1;
+
+    /* Dummy data: empty city */
+    building->type = BUILDING_NONE;
+    building->capacity = 0;
+
+    return 0;
+}
+
+/**
+ * DUMMY EXAMPLE: returns a minimal state
+ *
+ * TODO: You MUST implement this function to ACTUALLY read values
+ * from your shared memory using proper synchronization
+ */
+static int get_simulation_state(void *context, simulation_state_t *state) {
+    (void)state;
+    shm_model_t *shm = (shm_model_t *)context;
+    if (!shm || !state) return -1;
+    if (!shm_check_integrity(shm)) return -1;
+    sem_wait(&shm->mutex); //Verouille 
+
+    state->current_turn = shm->current_turn;
+    state->day=shm->day;
+    state->hour=shm->hour;
+    state->minute=shm->minute;
+    state->is_running = shm->is_running;
+    state->network_dissolved = false;
+    state->stats=shm->statistics;
+
+    /* Basic time calculation (must be improved) */
+    myturn_to_time(state->current_turn, &state->day, &state->hour, &state->minute);
+    sem_post(&shm->mutex); //libére
+    return 0;
+}
+
+/**
+ * @brief Obtient le nombre total de personnages
+ * 
+ * @details La fonction compte uniquement les personnages vivants (santé > 0 et ID valide)
+ * 
+ * @note L'accès au tableau de characters de la mémoire partagée est protégé par le sémaphore
+ * 
+ * @param context Pointeur générique vers la structure shm
+ * 
+ * @return Le nombre total de personnage actif
+ */
+static int get_total_characters(void *context) {
+    if (!context) return -1;
+
+    shm_model_t *shm = (shm_model_t *)context;
+    int count = 0;
+
+    if (sem_wait(&shm->mutex) != 0) {
+        return -1;
+    }
+
+    for (size_t i = 0; i < NB_CHARACTERS; i++) {
+        if (shm->characters[i].id > 0 && shm->characters[i].health > 0) {
+            count++;
+        }
+    }
+
+    sem_post(&shm->mutex);
+
+    return count;
+}
+
+
+
+
+/**
+ * @brief Obtient les informations d'un personnage par son ID
+ * 
+ * @details La fonction recherche le personnage correspondant à l'ID fourni
+ *          dans le tableau de personnages de la mémoire partagée.
+ * 
+ * @note L'accès au tableau de personnages est protégé par le sémaphore
+ * 
+ * @param context Pointeur générique vers la structure shm
+ * @param id ID du personnage à rechercher
+ * @param character Pointeur vers la structure character_info_t où les informations seront stockées
+ * 
+ * @return 
+ *  - 0 si le personnage a été trouvé et les informations ont été copiées
+ *  - -1 si le contexte est invalide, le personnage n'a pas été trouvé, ou une erreur s'est produite
+ */
+static int impl_get_character_by_id(void *context, uint32_t id,
+                                   character_info_t *character) {
+    if (!context || !character) return -1;
+
+    shm_model_t *shm = (shm_model_t *)context;
+
+    if (sem_wait(&shm->mutex) != 0) {
+        return -1;
+    }
+
+    for (size_t i = 0; i < NB_CHARACTERS; i++) {
+        if (shm->characters[i].id == id) {
+            *character = shm->characters[i];
+            sem_post(&shm->mutex);
+            return 0;
+        }
+    }
+
+    sem_post(&shm->mutex);
+    return -1;
 }
