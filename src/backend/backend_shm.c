@@ -153,40 +153,6 @@ bool shm_check_integrity(const shm_model_t *shm) {
     return false;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Internal API creation function                                             */
-/* -------------------------------------------------------------------------- */
-
-/**
- * @brief Creates the API structure from shared memory
- *
- * Initializes all function pointers with our dummy implementations.
- */
-struct spy_monitor_api *create_api_from_shm(shm_model_t *shm) {
-    if (!shm) return NULL;
-
-    spy_monitor_api_t *api = malloc(sizeof(*api));
-    if (!api) return NULL;
-
-    api->context = shm;
-    api->impl_name = "minimal-backend";
-
-    api->get_simulation_state = get_simulation_state;
-    api->get_building_at = get_building_at;
-    api->get_total_characters = get_total_characters;
-    api->get_character_by_index = get_character_by_index;
-
-    api->get_characters_count_at = NULL;
-    api->get_character_by_id = NULL;
-    api->get_log_count = NULL;
-    api->get_log_entry = NULL;
-    api->add_log_entry = NULL;
-    api->destroy = NULL;
-
-    return api;
-
-}
-
 
 /**
  * Function called by the monitor to obtain the API
@@ -398,4 +364,38 @@ static int get_character_by_index(void *context, int index,
     sem_post(&shm->mutex);
 
     return 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Internal API creation function                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * @brief Creates the API structure from shared memory
+ *
+ * Initializes all function pointers with our dummy implementations.
+ */
+struct spy_monitor_api *create_api_from_shm(shm_model_t *shm) {
+    if (!shm) return NULL;
+
+    spy_monitor_api_t *api = malloc(sizeof(*api));
+    if (!api) return NULL;
+
+    api->context = shm;
+    api->impl_name = "minimal-backend";
+
+    api->get_simulation_state = get_simulation_state;
+    api->get_building_at = get_building_at;
+    api->get_total_characters = get_total_characters;
+    api->get_character_by_index = get_character_by_index;
+
+    api->get_characters_count_at = NULL;
+    api->get_character_by_id = NULL;
+    api->get_log_count = NULL;
+    api->get_log_entry = NULL;
+    api->add_log_entry = NULL;
+    api->destroy = NULL;
+
+    return api;
+
 }
