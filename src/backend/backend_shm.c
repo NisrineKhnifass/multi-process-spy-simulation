@@ -389,12 +389,12 @@ struct spy_monitor_api *create_api_from_shm(shm_model_t *shm) {
     api->get_total_characters = get_total_characters;
     api->get_character_by_index = get_character_by_index;
 
-    api->get_characters_count_at = NULL;
-    api->get_character_by_id = NULL;
-    api->get_log_count = NULL;
-    api->get_log_entry = NULL;
-    api->add_log_entry = NULL;
-    api->destroy = NULL;
+    api->get_characters_count_at = impl_get_characters_count_at;
+    api->get_character_by_id = impl_get_character_by_id;
+    api->get_log_count = impl_get_log_count;
+    api->get_log_entry = impl_get_log_entry;
+    api->add_log_entry = impl_add_log_entry;
+    api->destroy = impl_destroy;
 
     return api;
 

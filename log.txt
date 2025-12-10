@@ -1,0 +1,16 @@
+╔════════════════════════════════════════════════════════════╗
+║             Ncurses Monitor - Spy Simulation               ║
+║                   A License to Kill                        ║
+╚════════════════════════════════════════════════════════════╝
+
+Initializing API interface...
+API interface created
+
+Simulation state:
+  Current turn: 88 / 2016
+  Day 1, 14:40
+  State: RUNNING
+  Characters: 0
+
+Starting the Ncurses interface...
+[?1049h[22;0;0t[1;24r(B[m[4l[?7h[?1h=[?25l[39;49m[39;49m(B[m[H[2J  (B[0;1mTurn:   95/2016(B[m   (B[0;1mDay:   1(B[m    (B[0;1mTime: 15:50[51G(B[0m[36m[RUNNING][39m(B[m
