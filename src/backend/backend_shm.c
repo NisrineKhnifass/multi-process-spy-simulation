@@ -366,6 +366,50 @@ static int get_character_by_index(void *context, int index,
     return 0;
 }
 
+/**
+ * @brief A faire
+ */
+static int get_characters_count_at(void *context, position_t pos) {
+    if (!context) return -1;
+    return 0;
+}
+
+
+/**
+ * @brief A faire
+ */
+static int get_log_count(void *context) {
+    if (!context) return -1;
+    return 0;
+}
+
+/**
+ * @brief A faire
+ */
+static int get_log_entry(void *context, int index, log_entry_t *entry) {
+    (void)index;
+    if (!context || !entry) return -1;
+    return -1;
+}
+
+/**
+ * @brief A faire
+ */
+static int add_log_entry(void *context, int index, log_entry_t *entry) {
+    (void)index;
+    if (!context || !entry) return -1;
+    return -1;
+}
+
+/**
+ * @brief A faire
+ */
+static void destroy(struct spy_monitor_api *api) {
+    if (api && api->context) {
+        shm_detach((shm_model_t *)api->context);
+    }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Internal API creation function                                             */
 /* -------------------------------------------------------------------------- */
@@ -389,12 +433,12 @@ struct spy_monitor_api *create_api_from_shm(shm_model_t *shm) {
     api->get_total_characters = get_total_characters;
     api->get_character_by_index = get_character_by_index;
 
-    api->get_characters_count_at = impl_get_characters_count_at;
-    api->get_character_by_id = impl_get_character_by_id;
-    api->get_log_count = impl_get_log_count;
-    api->get_log_entry = impl_get_log_entry;
-    api->add_log_entry = impl_add_log_entry;
-    api->destroy = impl_destroy;
+    api->get_characters_count_at = get_characters_count_at;
+    api->get_character_by_id = get_character_by_id;
+    api->get_log_count = get_log_count;
+    api->get_log_entry = get_log_entry;
+    api->add_log_entry = add_log_entry;
+    api->destroy = destroy;
 
     return api;
 
