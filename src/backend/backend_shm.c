@@ -371,7 +371,19 @@ static int get_character_by_index(void *context, int index,
  */
 static int get_characters_count_at(void *context, position_t pos) {
     if (!context) return -1;
-    return 0;
+    shm_model_t *shm = context;
+    int count = 0;
+    if (sem_wait(&shm->mutex) != 0) {
+        return -1;
+    }
+    for(size_t i=0;i<NB_CHARACTERS;i++){
+        if(shm->characters[i].id > 0 && shm->characters[i].health > 0 && 
+           shm->characters[i].position.x==pos.x && shm->characters[i].position.y==pos.y){
+            count ++;
+        }
+    }
+    sem_post(&shm->mutex);
+    return count;
 }
 
 
@@ -380,25 +392,58 @@ static int get_characters_count_at(void *context, position_t pos) {
  */
 static int get_log_count(void *context) {
     if (!context) return -1;
-    return 0;
+    shm_model_t *shm = context;
+    if(sem_wait(&shm->mutex)) return -1;
+    log_t log = shm->log;
+    size_t log_count = log.log_count;
+    sem_post(&shm->mutex);
+    return log_count;
 }
 
 /**
  * @brief A faire
  */
 static int get_log_entry(void *context, int index, log_entry_t *entry) {
-    (void)index;
     if (!context || !entry) return -1;
-    return -1;
+    shm_model_t *shm = context;
+    if(sem_wait(&shm->mutex)) return -1;
+    log_t log = shm->log;
+    if(index < log.log_count){
+        *entry = log.logs[index];
+    }
+    else{
+        return -1;
+    }
+    sem_post(&shm->mutex);
+    return 0;
 }
 
 /**
  * @brief A faire
  */
-static int add_log_entry(void *context, int index, log_entry_t *entry) {
-    (void)index;
-    if (!context || !entry) return -1;
-    return -1;
+static int add_log_entry(void *context, event_type_t type, const char *message) {
+    if (!context || !message) return -1;
+    shm_model_t *shm = context;
+    
+    if(sem_wait(&shm->mutex)) return -1;
+    
+    log_t *log = &shm->log;
+    
+    /* Always write to head (circular buffer) */
+    log_entry_t *entry = &log->logs[log->log_head];
+    entry->type = type;
+    entry->turn = shm->current_turn;
+    strncpy(entry->message, message, sizeof(entry->message) - 1);
+    entry->message[sizeof(entry->message) - 1] = '\0';
+    
+    log->log_head = (log->log_head + 1) % LOG_CAPACITY;
+    
+    if (log->log_count < LOG_CAPACITY) {
+        log->log_count++;
+    }
+    
+    sem_post(&shm->mutex);
+    return 0;
 }
 
 /**
