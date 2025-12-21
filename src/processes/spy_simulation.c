@@ -8,6 +8,11 @@
 #include <string.h>
 #include "backend_shm.h"
 
+#define NB_CITIZENS 127
+#define NB_SPIES 1         
+#define SPY_START_INDEX NB_CITIZENS
+
+
 static volatile sig_atomic_t g_running = 1;
 
 static void handle_sigint(int sig) {
@@ -45,6 +50,41 @@ int main(void) {
 
     printf("Initializing city map...\n");
     init_city_map(shm);
+
+    /* initialisation de quelque citoyens */
+    
+    for (int i = 0; i < NB_CITIZENS; i++) {
+        shm->characters[i].id = i + 1;
+        shm->characters[i].type = CHARACTER_CITIZEN;
+        shm->characters[i].health_points = 10;
+        shm->characters[i].health = HEALTH_HEALTHY;
+        shm->characters[i].position.x = rand() % 7;
+        shm->characters[i].position.y = rand() % 7;
+        shm->characters[i].activity = ACTIVITY_IDLE;
+    }
+
+    /*initialisation d'un espion*/
+   
+    for (int i = 0; i < NB_SPIES; i++) {
+        character_info_t *s = &shm->characters[SPY_START_INDEX + i];
+
+        s->id = 100 + i;   /* IDs espions distincts */
+        s->type = CHARACTER_SPY_AGENT;
+        s->health_points = 10;
+        s->health = HEALTH_HEALTHY;
+        s->activity = ACTIVITY_IDLE;
+
+        s->position.x = rand() % 7;
+        s->position.y = rand() % 7;
+        s->home = s->position;
+    }
+
+
+    //forcer l'heure a midi
+    shm->hour = 12;
+    shm->minute = 0;
+
+
 
     update_time(shm);
     sem_post(&shm->mutex);
