@@ -213,19 +213,14 @@ static int get_building_at(void *context, position_t pos,
     shm_model_t *shm = (shm_model_t *)context;
     if (sem_wait(&shm->mutex) != 0) return -1;
 
-    building_info_t *building_context = &shm->city.building[pos.x][pos.y];
-  
-
-    building->type = building_context->type;
-    building->pos = building_context->pos ;
-    building->capacity = building_context->capacity;
-    building->current_occupancy = building_context->current_occupancy;
-    building->num_employees= building_context->num_employees;
-    building->has_mailbox= building_context->has_mailbox;
-    strcpy(building->name,building_context->name);
+    if (pos.x >= 0 && pos.x < 7 && pos.y >= 0 && pos.y < 7) {
+        *building = shm->city.cells[pos.x][pos.y].public_info;
+    } else {
+        sem_post(&shm->mutex);
+        return -1;
+    }
 
     sem_post(&shm->mutex);
-
     return 0;
 }
 

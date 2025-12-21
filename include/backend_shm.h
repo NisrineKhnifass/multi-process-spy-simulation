@@ -19,7 +19,20 @@
  * YOU MUST design your own structure!
  */
 typedef struct {
-    building_info_t building[7][7];
+    int nb_crucial;
+    int nb_strong;
+    int nb_medium;
+    int nb_low;
+    int nb_very_low;
+} company_intel_t;
+
+typedef struct {
+    building_info_t public_info; // Ce que le moniteur voit
+    company_intel_t intelligence; // Ce que les espions volent (pour les entreprises)
+} internal_building_t;
+
+typedef struct {
+    internal_building_t cells[7][7]; 
 } city_t;
 
 typedef struct {
@@ -103,39 +116,7 @@ struct spy_monitor_api;
  */
 struct spy_monitor_api *create_api_from_shm(shm_model_t *shm);
 
-/**
- * @brief Obtient le nombre total de personnages
- * 
- * @details La fonction compte uniquement les personnages vivants (santé > 0 et ID valide)
- * 
- * @note L'accès au tableau de characters de la mémoire partagée est protégé par le sémaphore
- * 
- * @param context Pointeur générique vers la structure shm
- * 
- * @return Le nombre total de personnage actif
- */
-/*static int get_total_characters(void *context) ;*/
-
-
-
-/**
- * @brief Obtient les informations d'un personnage par son ID
- * 
- * @details La fonction recherche le personnage correspondant à l'ID fourni
- *          dans le tableau de personnages de la mémoire partagée.
- * 
- * @note L'accès au tableau de personnages est protégé par le sémaphore
- * 
- * @param context Pointeur générique vers la structure shm
- * @param id ID du personnage à rechercher
- * @param character Pointeur vers la structure character_info_t où les informations seront stockées
- * 
- * @return 
- *  - 0 si le personnage a été trouvé et les informations ont été copiées
- *  - -1 si le contexte est invalide, le personnage n'a pas été trouvé, ou une erreur s'est produite
- */
-/*static int get_character_by_id(void *context, uint32_t id,
-                                   character_info_t *character);*/
+extern void init_city_map(shm_model_t *shm);
 
 #endif /* BACKEND_SHM_H */
 
