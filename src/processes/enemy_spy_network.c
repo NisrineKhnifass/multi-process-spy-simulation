@@ -1,8 +1,11 @@
+#define _DEFAULT_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
-
+#include <unistd.h>
+#include <time.h>
 #include "backend_shm.h"
-
+#define MQ_NAME "/mq_spies"
+#define MSG_BUFFER_SIZE 256
 /**
  * @brief Say f it is night or not ( night between 9pm and 6am)
  *
@@ -99,7 +102,17 @@ static void update_all_spies(shm_model_t *shm)
     }
 }
 
+mqd_t open_message_queue(){
+    struct mq_attr attr;
+    mqd_t mq;
+    attr.mq_flags = 0;
+    attr.mq_curmsgs = 0;
+    attr.mq_maxmsg = 10;
+    attr.mq_msgsize = MSG_BUFFER_SIZE;
+    mq = mq_open(MQ_NAME, O_WRONLY, 0644, &attr);
 
+    return mq 
+}
 
 int main(void)
 {
@@ -109,10 +122,18 @@ int main(void)
         return EXIT_FAILURE;
     }
 
+    
+    mqd_t mq = open_message_queue();
+    
+    if (mq == (mqd_t)-1) {
+        perror("mq_open");
+        return EXIT_FAILURE;
+    }
+    
+    char buffer[MSG_BUFFER_SIZE +1];
     srand(time(NULL) ^ getpid());
 
     while (!atomic_load(&shm->shutdown_requested)) {
-
         sem_wait(&shm->mutex);
         update_all_spies(shm);
         sem_post(&shm->mutex);
