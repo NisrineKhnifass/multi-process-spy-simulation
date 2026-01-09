@@ -26,6 +26,8 @@ static void caesar_decipher(char *str, int shift) {
     }
 }
 
+
+
 int main(int argc, char *argv[]) {
     (void)argc;
     (void)argv;
@@ -65,6 +67,11 @@ int main(int argc, char *argv[]) {
             
             sem_wait(&shm->mutex);
             shm->statistics.messages_intercepted++;
+            
+            char log_msg[64];
+            snprintf(log_msg, 64, "Enemy received: %.40s...", buffer);
+            add_log_entry_nolock(shm, EVENT_ALERT, log_msg);
+            
             sem_post(&shm->mutex);
 
         } else {

@@ -111,10 +111,9 @@ int main(void) {
     printf("Simulation running. Press Ctrl+C to stop.\n");
 
     while (g_running) {
-        sem_wait(&shm->mutex);
-        shm->current_turn++;
-        update_time(shm);
-        sem_post(&shm->mutex);
+        if (atomic_load(&shm->shutdown_requested)) {
+            break;
+        }
 
         struct timespec ts = { .tv_sec = 0, .tv_nsec = 100000000 };
         nanosleep(&ts, NULL); // 100ms per turn

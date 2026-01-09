@@ -126,6 +126,8 @@ struct spy_monitor_api;
 struct spy_monitor_api *create_api_from_shm(shm_model_t *shm);
 
 extern void init_city_map(shm_model_t *shm);
+int add_log_entry(void *context, event_type_t type, const char *message);
+int add_log_entry_nolock(shm_model_t *shm, event_type_t type, const char *message);
 
 #endif /* BACKEND_SHM_H */
 

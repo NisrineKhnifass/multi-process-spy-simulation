@@ -416,18 +416,15 @@ static int get_log_entry(void *context, int index, log_entry_t *entry) {
 /**
  * @brief A faire
  */
-static int add_log_entry(void *context, event_type_t type, const char *message) {
-    if (!context || !message) return -1;
-    shm_model_t *shm = context;
-    
-    if(sem_wait(&shm->mutex)) return -1;
+int add_log_entry_nolock(shm_model_t *shm, event_type_t type, const char *message) {
+    if (!shm || !message) return -1;
     
     log_t *log = &shm->log;
     
     /* Always write to head (circular buffer) */
     log_entry_t *entry = &log->logs[log->log_head];
     entry->type = type;
-    entry->turn = shm->current_turn;
+    entry->turn = shm->current_turn; 
     strncpy(entry->message, message, sizeof(entry->message) - 1);
     entry->message[sizeof(entry->message) - 1] = '\0';
     
@@ -437,8 +434,19 @@ static int add_log_entry(void *context, event_type_t type, const char *message) 
         log->log_count++;
     }
     
-    sem_post(&shm->mutex);
     return 0;
+}
+
+int add_log_entry(void *context, event_type_t type, const char *message) {
+    if (!context || !message) return -1;
+    shm_model_t *shm = context;
+    
+    if(sem_wait(&shm->mutex)) return -1;
+    
+    int ret = add_log_entry_nolock(shm, type, message);
+    
+    sem_post(&shm->mutex);
+    return ret;
 }
 
 /**

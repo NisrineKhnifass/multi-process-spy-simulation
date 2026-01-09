@@ -143,12 +143,17 @@ static mqd_t open_message_queue(){
     return mq;
 }
 
+
+
+
+
 /* Attempt to steal information from a company */
 static bool try_steal_information(shm_model_t *shm, character_info_t *agent) {
     long idx = agent - shm->characters;
     internal_building_t *company = get_nearby_company(shm, agent->position);
        
     if (!company) return false;
+
 
     /* Check cooldown (48h = 288 turns) */
     if (shm->current_turn - company->last_robbed_turn < 288) {
@@ -170,6 +175,13 @@ static bool try_steal_information(shm_model_t *shm, character_info_t *agent) {
     if ((rand() % 100) < 20) {
         /* Failure! */
         agent->health_points = (agent->health_points > 2) ? agent->health_points - 2 : 0;
+        
+        shm->statistics.failed_thefts++; /* Increment stats */
+
+        char log_msg[64];
+        snprintf(log_msg, 64, "Spy %d failed theft at %s", agent->id, company->public_info.name);
+        add_log_entry_nolock(shm, EVENT_WARNING, log_msg);
+
         /* Flee or just recover? Rules say "Effraction échouée : coûte 2 PV". */
         agent->activity = ACTIVITY_FLEEING;
         /* Move randomly away */
@@ -181,6 +193,12 @@ static bool try_steal_information(shm_model_t *shm, character_info_t *agent) {
     agent->activity = ACTIVITY_STEALING;
     shm->characters[idx].rest_turns_needed = 4;
     
+    shm->statistics.successful_thefts++; /* Increment stats */
+    
+    char log_msg[64];
+    snprintf(log_msg, 64, "Spy %d stole intel from %s", agent->id, company->public_info.name);
+    add_log_entry_nolock(shm, EVENT_INFO, log_msg);
+
     /* Apply cost 1 HP */
     if (agent->health_points > 0) agent->health_points--;
 
@@ -215,6 +233,33 @@ static bool try_steal_information(shm_model_t *shm, character_info_t *agent) {
     company->last_robbed_turn = shm->current_turn;
     
     return true;
+}
+
+/* Find nearest company that is NOT in cooldown */
+static position_t find_nearest_robable_company(shm_model_t *shm, position_t pos) {
+    position_t best_pos = {-1, -1};
+    int min_dist = 1000;
+
+    for (int x = 0; x < 7; x++) {
+        for (int y = 0; y < 7; y++) {
+            internal_building_t *b = &shm->city.cells[x][y];
+            if (b->public_info.type == BUILDING_COMPANY) {
+                
+                /* SKIP if in cooldown */
+                if (shm->current_turn - b->last_robbed_turn < 288) {
+                    continue;
+                }
+
+                int dist = abs(x - pos.x) + abs(y - pos.y);
+                if (dist < min_dist) {
+                    min_dist = dist;
+                    best_pos.x = x;
+                    best_pos.y = y;
+                }
+            }
+        }
+    }
+    return best_pos;
 }
 
 /* ========================================================================= */
@@ -262,6 +307,15 @@ static void handle_spy_agent(shm_model_t *shm, character_info_t *agent) {
             
             if (try_steal_information(shm, agent)) {
                 return;
+            }
+        } else if (!target) {
+            /* If it's night and no company is nearby, MOVE to the nearest VALID one! */
+            position_t best = find_nearest_robable_company(shm, agent->position);
+            if (valide_pos(best)) {
+                move_to(agent, best);
+                return;
+            } else {
+                 /* No robable company found (all in cooldown?), wander randomly */
             }
         }
     }

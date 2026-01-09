@@ -16,6 +16,9 @@ echo "Starting Simulation..."
 PID_SIM=$!
 sleep 1 # Wait for SHM creation
 
+./bin/timer &
+PID_TIMER=$!
+
 # Launch Citizen Manager
 ./bin/citizen_manager &
 PID_CIT=$!
@@ -39,6 +42,6 @@ echo "All processes started."
 echo "Press Ctrl+C to stop all."
 
 # Trap SIGINT to kill all children
-trap "kill $PID_SIM $PID_CIT $PID_NET $PID_COUNTRY; exit" SIGINT
+trap "kill $PID_SIM $PID_CIT $PID_NET $PID_COUNTRY $PID_MONITOR $PID_TIMER; exit" SIGINT
 
 wait
