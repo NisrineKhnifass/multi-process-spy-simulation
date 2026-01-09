@@ -8,13 +8,28 @@
 #include <errno.h>
 #include <unistd.h>
 #include <time.h>
+#include <stdatomic.h>
 
 #include "backend_shm.h"
 
 #define MQ_NAME "/mq_spies"
 #define MSG_BUFFER_SIZE 256
 
+static void caesar_decipher(char *str, int shift) {
+    for (int i = 0; str[i] != '\0'; i++) {
+        char c = str[i];
+        if (c >= 'a' && c <= 'z') {
+            str[i] = ((c - 'a' - shift + 26) % 26) + 'a';
+        } else if (c >= 'A' && c <= 'Z') {
+            str[i] = ((c - 'A' - shift + 26) % 26) + 'A';
+        }
+    }
+}
+
 int main(int argc, char *argv[]) {
+    (void)argc;
+    (void)argv;
+
     shm_model_t *shm = shm_attach();
     if(!shm){
         return EXIT_FAILURE;
@@ -40,10 +55,14 @@ int main(int argc, char *argv[]) {
         
         ssize_t bytes_read = mq_receive(mq, buffer, MSG_BUFFER_SIZE, NULL);
 
-
-        if(bytes_read>=0){
+        if(bytes_read >= 0){
             buffer[bytes_read] = '\0';
-            printf("Received message: %s\n", buffer);
+            
+            /* Decrypt message using Caesar Cipher (-3) */
+            caesar_decipher(buffer, 3);
+            
+            printf("Country received: %s\n", buffer);
+            
             sem_wait(&shm->mutex);
             shm->statistics.messages_intercepted++;
             sem_post(&shm->mutex);

@@ -29,16 +29,19 @@ typedef struct {
 typedef struct {
     building_info_t public_info; // Ce que le moniteur voit
     company_intel_t intelligence; // Ce que les espions volent (pour les entreprises)
+    int32_t last_robbed_turn; // Turn number of last robbery (to enforce 48h cooldown)
 } internal_building_t;
 
 typedef struct {
     internal_building_t cells[7][7]; 
 } city_t;
 
+#define MAILBOX_CAPACITY 10
+
 typedef struct {
     position_t position;
-    char message[MAILBOX_MSG_MAX_LEN];
-    bool has_message;
+    char messages[MAILBOX_CAPACITY][MAILBOX_MSG_MAX_LEN];
+    int count;
 } mailbox_t;
 
 typedef struct {
@@ -61,6 +64,12 @@ typedef struct {
 
     city_t city;
     character_info_t characters[NB_CHARACTERS];
+    
+    struct {
+        char content[MAILBOX_MSG_MAX_LEN];
+        information_importance_t importance; 
+        bool has_message;
+    } stolen_messages[NB_CHARACTERS];
 
     mailbox_t mailbox;
 

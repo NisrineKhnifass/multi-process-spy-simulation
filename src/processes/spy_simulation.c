@@ -6,6 +6,9 @@
 #include <time.h>
 #include <stdbool.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include "backend_shm.h"
 
 #define NB_CITIZENS 127
@@ -35,6 +38,7 @@ int main(void) {
     sigaction(SIGINT, &sa, NULL);
 
     printf("Creating shared memory...\n");
+    shm_unlink(SHM_NAME); // Ensure previous run is cleaned up
     shm_model_t *shm = shm_create();
     if (!shm) {
         fprintf(stderr, "Failed to create shared memory\n");
@@ -64,9 +68,10 @@ int main(void) {
     }
 
     /*initialisation d'un espion*/
+    int current_index = SPY_START_INDEX;
    
     for (int i = 0; i < NB_SPIES; i++) {
-        character_info_t *s = &shm->characters[SPY_START_INDEX + i];
+        character_info_t *s = &shm->characters[current_index];
 
         s->id = 100 + i;   /* IDs espions distincts */
         s->type = CHARACTER_SPY_AGENT;
@@ -76,8 +81,22 @@ int main(void) {
 
         s->position.x = rand() % 7;
         s->position.y = rand() % 7;
-        s->home = s->position;
+        s->home = s->position; /* Simplify home assignment for now */
+        current_index++;
     }
+
+    /* Initialisation de l'Officier Traitant */
+    character_info_t *officer = &shm->characters[current_index];
+    officer->id = 200;
+    officer->type = CHARACTER_CASE_OFFICER;
+    officer->health_points = 10;
+    officer->health = HEALTH_HEALTHY;
+    officer->activity = ACTIVITY_IDLE;
+    officer->position.x = rand() % 7;
+    officer->position.y = rand() % 7;
+    officer->home = officer->position;
+    officer->workplace = (position_t){3, 3}; // City Hall by default or similar
+    current_index++;
 
 
     //forcer l'heure a midi
@@ -131,6 +150,7 @@ static void init_company(internal_building_t *cell, int r, int c, const char* na
     cell->public_info.pos.y = c;
     cell->public_info.capacity = 50;
     strncpy(cell->public_info.name, name, sizeof(cell->public_info.name) - 1);
+    cell->last_robbed_turn = -1000; /* Enables immediate robbery */
 
     int employees = (rand() % 36) + 5; 
     cell->public_info.num_employees = employees;

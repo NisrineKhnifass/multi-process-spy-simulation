@@ -92,8 +92,11 @@ static void citizen_step(shm_model_t *shm, character_info_t *c){
                  "Citizen #%u moved", c->id);*/
        
 
-        c->activity = ACTIVITY_IDLE;
-
+        /* Activity remains ACTIVITY_MOVING until next update or rendered as such */
+        /* If we reset to IDLE immediately, the monitor might miss the state change if it polls between updates but 
+           usually activity should reflect "what I am doing this turn". 
+           If I moved, I am MOVING. Next turn I might be IDLE. 
+           So removing the immediate set to IDLE. */
     } else {
         /* Pas de déplacement */
         c->activity = ACTIVITY_IDLE;
