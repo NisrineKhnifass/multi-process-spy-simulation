@@ -108,10 +108,21 @@ static void counterintel_step(shm_model_t *shm) {
 
 
 
-int main(int argc, char *argv[]) {
-    if (!shm_attach()) {
-        fprintf(stderr, "SHM not ready yet (stub)\n");
+int main(void) {
+    shm_model_t *shm = shm_attach();
+    if (!shm) {
+        perror("shm_attach counterintelligence");
+        return EXIT_FAILURE;
     }
-    puts("Process stub running.");
+
+    while (!atomic_load(&shm->shutdown_requested)) {
+        sem_wait(&shm->mutex);
+        counterintel_step(shm);
+        sem_post(&shm->mutex);
+
+        usleep(100000);
+    }
+
+    shm_detach(shm);
     return EXIT_SUCCESS;
 }
