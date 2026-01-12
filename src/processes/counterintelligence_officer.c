@@ -7,7 +7,10 @@
 #include "backend_shm.h"
 
 #define MAX_SUSPICION 3
+/*niveau de suspicion*/
 static int suspicion[NB_CHARACTERS];
+/* Nombre de tours consécutifs passés immobile (jour uniquement) */
+static int idle_turns[NB_CHARACTERS];
 
 static bool is_night(uint8_t hour) {
     return (hour >= 20 || hour < 6);
@@ -30,6 +33,20 @@ static bool is_near_company(shm_model_t *shm, position_t pos) {
     }
     return false;
 }
+
+static void raise_suspicion(shm_model_t *shm, int idx, const char *reason) {
+    if (suspicion[idx] < MAX_SUSPICION) {
+                suspicion[idx]++;
+                char msg[128];
+                snprintf(msg, sizeof(msg),
+                    "Counterintel: character %u suspicious (%d) – %s",
+                    shm->characters[idx].id,
+                    suspicion[idx],
+                    reason);
+                add_log_entry_nolock(shm, EVENT_ALERT, msg);
+    }
+}
+
 
 
 
