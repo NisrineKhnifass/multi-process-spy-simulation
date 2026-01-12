@@ -1,7 +1,11 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
+#include <stdatomic.h>
+#include <stdbool.h>
 
 #include "backend_shm.h"
+
 
 int main(int argc, char *argv[]) {
     if (!shm_attach()) {
