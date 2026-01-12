@@ -9,6 +9,8 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <mqueue.h>
+#define MQ_NAME "/mq_spies"
 
 static void myturn_to_time(uint32_t turn, uint8_t *day, uint8_t *hour, uint8_t *minute) {
     if (!day || !hour || !minute) return;
@@ -450,13 +452,34 @@ int add_log_entry(void *context, event_type_t type, const char *message) {
 }
 
 /**
- * @brief A faire
+ * @brief Détruit proprement l'API et libère les ressources associées.
+ * 
+ * Cette fonction effectue plusieurs actions pour assurer un arrêt propre :
+ * 1. Si la structure `api` est non nulle :
+ *    - Si `api->context` (la mémoire partagée) existe :
+ *        - Détruit le sémaphore de la mémoire partagée.
+ *        - Détache la mémoire partagée.
+ *        - Supprime la mémoire partagée avec `shm_unlink`.
+ *    - Libère la mémoire allouée pour la structure `api`.
+ * 
+ * @param api Pointeur vers la structure `spy_monitor_api` à détruire.
  */
 static void destroy(struct spy_monitor_api *api) {
-    if (api && api->context) {
-        shm_detach((shm_model_t *)api->context);
+    if (!api) return;
+
+    if (api->context) {
+        shm_model_t *shm = (shm_model_t *)api->context;
+
+        sem_destroy(&shm->mutex);
+        shm_detach(shm);
+        shm_unlink(SHM_NAME);
     }
+
+    mq_unlink(MQ_NAME);
+
+    free(api);
 }
+
 
 /* -------------------------------------------------------------------------- */
 /* Internal API creation function                                             */
