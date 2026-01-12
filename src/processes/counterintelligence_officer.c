@@ -48,6 +48,21 @@ static void raise_suspicion(shm_model_t *shm, int idx, const char *reason) {
 }
 
 
+static void handle_arrest(shm_model_t *shm, int idx) {
+    character_info_t *c = &shm->characters[idx];
+
+    /* Retirer le personnage de la simulation */
+    c->health_points = 0;
+    
+
+    char msg[128];
+    snprintf(msg, sizeof(msg),
+             "Counterintel: character %u arrested",
+             c->id);
+
+    add_log_entry_nolock(shm, EVENT_INFO, msg);
+}
+
 
 
 int main(int argc, char *argv[]) {
