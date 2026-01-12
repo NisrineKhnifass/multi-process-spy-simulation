@@ -6,7 +6,7 @@
 #include "spy_monitor_api.h"
 #include "backend_shm_example.h"
 #include <stdio.h>
-
+  
 /* The monitor calls this symbol (keep the name stable in monitor.c) */
 spy_monitor_api_t *monitor_backend_create_api_from_shm(void) {
     shm_model_t *shm = shm_attach();

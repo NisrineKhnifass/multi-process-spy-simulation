@@ -56,9 +56,10 @@ typedef struct {
 } log_t;
 
 typedef struct {
+    sem_t mutex;
+    atomic_bool shutdown_requested;
     uint32_t magic_number;
     uint32_t current_turn;
-    atomic_bool shutdown_requested;
     bool     is_running;
     atomic_uchar day;
     atomic_uchar hour;
@@ -79,7 +80,6 @@ typedef struct {
     mailbox_t mailbox;
 
     log_t log;   
-    sem_t mutex;
     suspicion_level_t suspicion;
     uint8_t suspicion_alerts;
 
