@@ -9,12 +9,13 @@
 #include <mqueue.h>
 #include <string.h>
 #include "backend_shm.h"
+#include "enemy_spy_network.h"
 
 #define MQ_NAME "/mq_spies"
 #define MSG_BUFFER_SIZE 256
 
 /* Utility functions */
-static bool is_night(uint8_t hour){
+bool is_night(uint8_t hour){
     return (hour >= 20 || hour < 6);
 }
 
@@ -98,7 +99,7 @@ static void drop_message(shm_model_t *shm, character_info_t *agent) {
 }
 
 /* Find an adjacent company (distance <= 1 Manhattan) */
-static internal_building_t* get_nearby_company(shm_model_t *shm, position_t pos) {
+internal_building_t* get_nearby_company(shm_model_t *shm, position_t pos) {
     if (!shm) return NULL;
     
     int dx[] = {0, 0, 0, 1, -1};

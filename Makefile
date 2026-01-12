@@ -14,6 +14,8 @@
 ###############################################################################
 
 # ---- Compiler / flags -------------------------------------------------------
+.PHONY: run_all
+
 CC       = gcc
 CPPFLAGS = -Iinclude                              # Header include path
 CFLAGS   = -std=c11 -Wall -Wextra -Wpedantic      # Warning and standard flags

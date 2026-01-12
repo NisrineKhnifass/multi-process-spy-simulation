@@ -8,16 +8,21 @@
 #define NB_CHARACTERS 132
 #define MAILBOX_MSG_MAX_LEN 256
 
-#include "spy_monitor_api.h"
 #include <stdatomic.h>
 #include <pthread.h>
 #include <semaphore.h>
 
+#include "spy_monitor_api.h"
+#define MQ_NAME "/mq_spies"
 
 
 /**
  * YOU MUST design your own structure!
  */
+ 
+
+
+
 typedef struct {
     int nb_crucial;
     int nb_strong;
@@ -51,9 +56,10 @@ typedef struct {
 } log_t;
 
 typedef struct {
+    sem_t mutex;
+    atomic_bool shutdown_requested;
     uint32_t magic_number;
     uint32_t current_turn;
-    atomic_bool shutdown_requested;
     bool     is_running;
     atomic_uchar day;
     atomic_uchar hour;
@@ -74,17 +80,12 @@ typedef struct {
     mailbox_t mailbox;
 
     log_t log;   
-    sem_t mutex;
-
-    //on met un mutex la ou plusieur processus écrivent
-
-    // pthread_mutex_t state_mutex; // car plusieurs processus peuvent modifier l'état
-    // pthread_mutex_t city_mutex; // car plusieur processus modifie la ville en même temps
-    // pthread_mutex_t characters_mutex;
-    // pthread_mutex_t logs_mutex;
+    suspicion_level_t suspicion;
+    uint8_t suspicion_alerts;
 
  	
 } shm_model_t;
+
 
 
 /**

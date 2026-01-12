@@ -10,6 +10,8 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include "backend_shm.h"
+#include "enemy_spy_network.h"
+
 
 #define NB_CITIZENS 127
 #define NB_SPIES 1         
@@ -17,6 +19,30 @@
 
 
 static volatile sig_atomic_t g_running = 1;
+
+bool is_night(uint8_t hour){
+    return (hour >= 20 || hour < 6);
+}
+
+internal_building_t* get_nearby_company(shm_model_t *shm, position_t pos){
+    if (!shm) return NULL;
+    
+    int dx[] = {0, 0, 0, 1, -1};
+    int dy[] = {0, -1, 1, 0, 0};
+
+    for (int i = 0; i < 5; i++) {
+        int nx = pos.x + dx[i];
+        int ny = pos.y + dy[i];
+
+        if (nx >= 0 && nx < 7 && ny >= 0 && ny < 7) {
+            internal_building_t *b = &shm->city.cells[nx][ny];
+            if (b->public_info.type == BUILDING_COMPANY) {
+                return b;
+            }
+        }
+    }
+    return NULL;
+}
 
 static void handle_sigint(int sig) {
     (void)sig;
@@ -30,106 +56,41 @@ static void update_time(shm_model_t *shm) {
     shm->hour = (uint8_t)(remaining / 60);
     shm->minute = (uint8_t)(remaining % 60);
 }
+static void update_suspicion(shm_model_t *shm, character_info_t *agent) {
+    if (!shm || !agent) return;
 
-int main(void) {
-    struct sigaction sa;
-    memset(&sa, 0, sizeof(sa));
-    sa.sa_handler = handle_sigint;
-    sigaction(SIGINT, &sa, NULL);
+    bool alert = false;
 
-    printf("Creating shared memory...\n");
-    shm_unlink(SHM_NAME); // Ensure previous run is cleaned up
-    shm_model_t *shm = shm_create();
-    if (!shm) {
-        fprintf(stderr, "Failed to create shared memory\n");
-        return EXIT_FAILURE;
+    if (is_night(shm->hour) && agent->activity == ACTIVITY_MOVING) {
+        alert = true;
     }
 
-    srand(time(NULL));
-
-    /* Initialize simulation state */
-    sem_wait(&shm->mutex);
-    shm->is_running = true;
-    shm->current_turn = 0;
-
-    printf("Initializing city map...\n");
-    init_city_map(shm);
-
-    /* initialisation de quelque citoyens */
-    
-    for (int i = 0; i < NB_CITIZENS; i++) {
-        shm->characters[i].id = i + 1;
-        shm->characters[i].type = CHARACTER_CITIZEN;
-        shm->characters[i].health_points = 10;
-        shm->characters[i].health = HEALTH_HEALTHY;
-        shm->characters[i].position.x = rand() % 7;
-        shm->characters[i].position.y = rand() % 7;
-        shm->characters[i].activity = ACTIVITY_IDLE;
-    }
-
-    /*initialisation d'un espion*/
-    int current_index = SPY_START_INDEX;
-   
-    for (int i = 0; i < NB_SPIES; i++) {
-        character_info_t *s = &shm->characters[current_index];
-
-        s->id = 100 + i;   /* IDs espions distincts */
-        s->type = CHARACTER_SPY_AGENT;
-        s->health_points = 10;
-        s->health = HEALTH_HEALTHY;
-        s->activity = ACTIVITY_IDLE;
-
-        s->position.x = rand() % 7;
-        s->position.y = rand() % 7;
-        s->home = s->position; /* Simplify home assignment for now */
-        current_index++;
-    }
-
-    /* Initialisation de l'Officier Traitant */
-    character_info_t *officer = &shm->characters[current_index];
-    officer->id = 200;
-    officer->type = CHARACTER_CASE_OFFICER;
-    officer->health_points = 10;
-    officer->health = HEALTH_HEALTHY;
-    officer->activity = ACTIVITY_IDLE;
-    officer->position.x = rand() % 7;
-    officer->position.y = rand() % 7;
-    officer->home = officer->position;
-    officer->workplace = (position_t){3, 3}; // City Hall by default or similar
-    current_index++;
-
-
-    //forcer l'heure a midi
-    shm->hour = 12;
-    shm->minute = 0;
-
-
-
-    update_time(shm);
-    sem_post(&shm->mutex);
-
-    printf("Simulation running. Press Ctrl+C to stop.\n");
-
-    while (g_running) {
-        if (atomic_load(&shm->shutdown_requested)) {
-            break;
+    if (!is_night(shm->hour)) {
+        internal_building_t *b = get_nearby_company(shm, agent->position);
+        if (b) {
+            agent->turns_immobile++;
+            if (agent->turns_immobile >= 6) alert = true;
+        } else {
+            agent->turns_immobile = 0;
         }
-
-        struct timespec ts = { .tv_sec = 0, .tv_nsec = 100000000 };
-        nanosleep(&ts, NULL); // 100ms per turn
+    } else {
+        agent->turns_immobile = 0;
     }
 
-    printf("\nStopping simulation...\n");
-    
-    sem_wait(&shm->mutex);
-    shm->is_running = false;
-    sem_post(&shm->mutex);
+    if (alert) agent->suspicion_alerts++;
 
-    shm_destroy(shm);
-    printf("Shared memory destroyed.\n");
+    suspicion_level_t old = agent->suspicion;
+    if (agent->suspicion_alerts == 1) agent->suspicion = SUSPICION_WATCHED;
+    if (agent->suspicion_alerts == 2) agent->suspicion = SUSPICION_STRONGLY_SUSPECTED;
+    if (agent->suspicion_alerts >= 3) agent->suspicion = SUSPICION_CONFIRMED_ENEMY;
 
-    return EXIT_SUCCESS;
+    if (agent->suspicion != old) {
+        char msg[64];
+        snprintf(msg, sizeof(msg), "Agent #%d suspicion level changed to %d", agent->id, agent->suspicion);
+        add_log_entry_nolock(shm, EVENT_DETECTION, msg);
+    }
 }
+
 
 
 /* Fonction pour définir une case vide */
@@ -227,4 +188,152 @@ void init_city_map(shm_model_t *shm) {
     init_company(&shm->city.cells[1][6], 1, 6, "Company H");
     init_building(&shm->city.cells[4][6], 4, 6, BUILDING_RESIDENTIAL, 15, "Residence 10");
     init_building(&shm->city.cells[6][6], 6, 6, BUILDING_RESIDENTIAL, 15, "Residence 11");
+}
+
+
+
+int main(void) {
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = handle_sigint;
+    sigaction(SIGINT, &sa, NULL);
+
+    printf("Creating shared memory...\n");
+    shm_unlink(SHM_NAME); // Ensure previous run is cleaned up
+    shm_model_t *shm = shm_create();
+    if (!shm) {
+        fprintf(stderr, "Failed to create shared memory\n");
+        return EXIT_FAILURE;
+    }
+
+    srand(time(NULL));
+
+    /* Initialize simulation state */
+    sem_wait(&shm->mutex);
+    shm->is_running = true;
+    shm->current_turn = 0;
+
+    printf("Initializing city map...\n");
+    init_city_map(shm);
+
+    /* initialisation de quelque citoyens */
+    
+    for (int i = 0; i < NB_CITIZENS; i++) {
+        shm->characters[i].id = i + 1;
+        shm->characters[i].type = CHARACTER_CITIZEN;
+        shm->characters[i].health_points = 10;
+        shm->characters[i].health = HEALTH_HEALTHY;
+        shm->characters[i].position.x = rand() % 7;
+        shm->characters[i].position.y = rand() % 7;
+        shm->characters[i].activity = ACTIVITY_IDLE;
+    }
+
+    /*initialisation d'un espion*/
+    int current_index = SPY_START_INDEX;
+   
+    for (int i = 0; i < NB_SPIES; i++) {
+        character_info_t *s = &shm->characters[current_index];
+
+        s->id = 100 + i;   /* IDs espions distincts */
+        s->type = CHARACTER_SPY_AGENT;
+        s->health_points = 10;
+        s->health = HEALTH_HEALTHY;
+        s->activity = ACTIVITY_IDLE;
+
+        s->position.x = rand() % 7;
+        s->position.y = rand() % 7;
+        s->home = s->position; /* Simplify home assignment for now */
+        current_index++;
+    }
+
+    /* Initialisation de l'Officier Traitant */
+    character_info_t *officer = &shm->characters[current_index];
+    officer->id = 200;
+    officer->type = CHARACTER_CASE_OFFICER;
+    officer->health_points = 10;
+    officer->health = HEALTH_HEALTHY;
+    officer->activity = ACTIVITY_IDLE;
+    officer->position.x = rand() % 7;
+    officer->position.y = rand() % 7;
+    officer->home = officer->position;
+    officer->workplace = (position_t){3, 3}; // City Hall by default or similar
+    current_index++;
+
+
+    //forcer l'heure a midi
+    shm->hour = 12;
+    shm->minute = 0;
+
+
+
+    update_time(shm);
+    sem_post(&shm->mutex);
+
+    printf("Simulation running. Press Ctrl+C to stop.\n");
+
+    while (g_running) {
+        if (atomic_load(&shm->shutdown_requested)) {
+            break;
+        }
+
+        sem_wait(&shm->mutex);
+        
+        shm->current_turn++;
+        update_time(shm);
+
+        for (int i = 0; i < NB_CITIZENS + NB_SPIES; i++) {
+            character_info_t *c = &shm->characters[i];
+            if (c->health_points == 0) continue; // mort → rien faire
+
+            int dx = (rand() % 3) - 1; // -1,0,1
+            int dy = (rand() % 3) - 1;
+            int nx = c->position.x + dx;
+            int ny = c->position.y + dy;
+            if (nx >= 0 && nx < 7) c->position.x = nx;
+            if (ny >= 0 && ny < 7) c->position.y = ny;
+
+            c->activity = (dx != 0 || dy != 0) ? ACTIVITY_MOVING : ACTIVITY_IDLE;
+
+            update_suspicion(shm, c);
+        }
+
+        for (int i = SPY_START_INDEX; i < SPY_START_INDEX + NB_SPIES; i++) {
+            character_info_t *spy = &shm->characters[i];
+            int idx = spy->id % 100; 
+            if (shm->stolen_messages[idx].has_message) {
+            } else {
+                shm->stolen_messages[idx].has_message = true;
+                add_log_entry_nolock(shm, EVENT_DETECTION, "Spy stole new info");
+            }
+        }
+
+        character_info_t *officer = &shm->characters[SPY_START_INDEX + NB_SPIES];
+        for (int i = SPY_START_INDEX; i < SPY_START_INDEX + NB_SPIES; i++) {
+            character_info_t *spy = &shm->characters[i];
+            if (spy->suspicion == SUSPICION_CONFIRMED_ENEMY &&
+                spy->position.x == officer->position.x &&
+                spy->position.y == officer->position.y) {
+                spy->health_points = 0;
+                add_log_entry_nolock(shm, EVENT_COMBAT, "Enemy neutralized");
+            }
+        }
+
+        sem_post(&shm->mutex);
+
+        struct timespec ts = { .tv_sec = 0, .tv_nsec = 100000000 };
+        nanosleep(&ts, NULL);
+    }
+
+
+
+    printf("\nStopping simulation...\n");
+    
+    sem_wait(&shm->mutex);
+    shm->is_running = false;
+    sem_post(&shm->mutex);
+
+    shm_destroy(shm);
+    printf("Shared memory destroyed.\n");
+
+    return EXIT_SUCCESS;
 }

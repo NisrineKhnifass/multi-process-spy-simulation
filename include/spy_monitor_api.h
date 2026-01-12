@@ -51,6 +51,17 @@ extern "C" {
 /*                                 ENUMERATIONS                               */
 /* ========================================================================== */
 
+/**
+ * @brief Niveau de suspicion du personnage
+ */
+typedef enum {
+    SUSPICION_NONE = 0,
+    SUSPICION_WATCHED,
+    SUSPICION_STRONGLY_SUSPECTED,
+    SUSPICION_CONFIRMED_ENEMY
+} suspicion_level_t;
+
+
 /** @brief Building types. */
 typedef enum {
     BUILDING_NONE = 0,
@@ -150,6 +161,9 @@ typedef struct {
     bool             is_suspected;    /* Marked by counter-intelligence. */
     uint16_t         rest_turns_needed;
     char             name[32];        /* UTF-8, NUL-terminated. */
+    suspicion_level_t suspicion;      /**< Niveau de suspicion */
+    uint8_t turns_immobile;          /**< Nombre de tours immobile */
+    uint8_t suspicion_alerts;        /**< Compteur d’alertes */
 } character_info_t;
 
 /** @brief Aggregated statistics. */
