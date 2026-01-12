@@ -13,6 +13,9 @@
 #include <semaphore.h>
 
 #include "spy_monitor_api.h"
+#define MQ_NAME "/mq_spies"
+
+
 /**
  * YOU MUST design your own structure!
  */
