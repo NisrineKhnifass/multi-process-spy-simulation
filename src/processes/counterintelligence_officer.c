@@ -24,94 +24,112 @@ static bool is_near_company(shm_model_t *shm, position_t pos) {
     for (int x = 0; x < 7; x++) {
         for (int y = 0; y < 7; y++) {
             internal_building_t *b = &shm->city.cells[x][y];
-            if (b->public_info.type == BUILDING_COMPANY) {
-                if (manhattan(pos, b->public_info.pos) <= 1) {
-                    return true;
-                }
+            if (b->public_info.type == BUILDING_COMPANY &&
+                manhattan(pos, b->public_info.pos) <= 1) {
+                return true;
             }
         }
     }
     return false;
 }
 
-static void raise_suspicion(shm_model_t *shm, int idx, const char *reason) {
-    if (suspicion[idx] < MAX_SUSPICION) {
-                suspicion[idx]++;
-                char msg[128];
-                snprintf(msg, sizeof(msg),
-                    "Counterintel: character %u suspicious (%d) – %s",
-                    shm->characters[idx].id,
-                    suspicion[idx],
-                    reason);
-                add_log_entry_nolock(shm, EVENT_ALERT, msg);
+static void increase_suspicion(shm_model_t *shm, character_info_t *c, const char *reason) {
+    if (c->suspicion < SUSPICION_CONFIRMED_ENEMY) {
+        c->suspicion++;
+        c->is_suspected = true;
+
+        char msg[128];
+        snprintf(msg, sizeof(msg),
+                 "Counterintel: %u suspicion -> %d (%s)",
+                 c->id, c->suspicion, reason);
+        add_log_entry_nolock(shm, EVENT_DETECTION, msg);
+    }
+}
+
+static void handle_combat(shm_model_t *shm,
+                          character_info_t *counter,
+                          character_info_t *enemy)
+{
+    add_log_entry_nolock(shm, EVENT_COMBAT, "Counterintel combat engaged");
+
+    bool enemy_has_license =
+        (enemy->type == CHARACTER_SPY_AGENT_LICENSE_TO_KILL);
+
+    /* Ennemi sans permis → victoire automatique */
+    if (!enemy_has_license) {
+        enemy->health_points = 0;
+        shm->statistics.casualties++;
+        add_log_entry_nolock(shm, EVENT_COMBAT, "Enemy arrested");
+        return;
+    }
+    /* Ennemi avec permis → comparaison des PV */
+    if (enemy->health_points > counter->health_points) {
+        counter->health_points = 0;
+        shm->statistics.casualties++;
+        add_log_entry_nolock(shm, EVENT_COMBAT, "Counterintel killed");
+    } else {
+        enemy->health_points = 0;
+        shm->statistics.casualties++;
+        add_log_entry_nolock(shm, EVENT_COMBAT, "Enemy neutralized");
     }
 }
 
 
-static void handle_arrest(shm_model_t *shm, int idx) {
-    character_info_t *c = &shm->characters[idx];
-
-    /* Retirer le personnage de la simulation */
-    c->health_points = 0;
-    
-
-    char msg[128];
-    snprintf(msg, sizeof(msg),
-             "Counterintel: character %u arrested",
-             c->id);
-
-    add_log_entry_nolock(shm, EVENT_INFO, msg);
-}
-
 static void counterintel_step(shm_model_t *shm) {
+
+    /* Trouver le contre-espion */
+    character_info_t *counter = NULL;
+    for (int i = 0; i < NB_CHARACTERS; i++) {
+        if (shm->characters[i].type == CHARACTER_COUNTER_OFFICER &&
+            shm->characters[i].health_points > 0) {
+            counter = &shm->characters[i];
+            break;
+        }
+    }
+    if (!counter) return;
+
     for (int i = 0; i < NB_CHARACTERS; i++) {
         character_info_t *c = &shm->characters[i];
 
-        /* ignorer cases vides ou personnages éliminés */
-        if (c->id == 0) continue;
-        if (c->health_points == 0) continue;
-
-        /* on ne surveille pas les citoyens */
+        if (c->id == 0 || c->health_points == 0) continue;
         if (c->type == CHARACTER_CITIZEN) continue;
+        if (c == counter) continue;
 
-       /* la nuit tou ets suspect*/
+        /* night */
         if (is_night(shm->hour)) {
-            
-            if (!(c->position.x == c->home.x &&
-                  c->position.y == c->home.y)) {
-                raise_suspicion(shm, i, "out at night");
+            if (c->position.x != c->home.x ||
+                c->position.y != c->home.y) {
+                increase_suspicion(shm, c, "out at night");
             }
         }
-
-        /* le jour */
+        /* day*/
         else {
-            /* comptage du stationnement */
             if (c->activity == ACTIVITY_IDLE) {
-                idle_turns[i]++;
+                c->turns_immobile++;
             } else {
-                idle_turns[i] = 0;
+                c->turns_immobile = 0;
             }
 
-            /* stationnement prolongé près d'une entreprise */
-            if (idle_turns[i] >= 6 &&
+            if (c->turns_immobile >= 6 &&
                 is_near_company(shm, c->position)) {
-                raise_suspicion(shm, i, "loitering near company");
+                increase_suspicion(shm, c, "loitering near company");
             }
         }
 
-        if (suspicion[i] >= MAX_SUSPICION) {
-            handle_arrest(shm, i);
+        /*fight */
+        if (c->suspicion == SUSPICION_CONFIRMED_ENEMY &&
+            c->position.x == counter->position.x &&
+            c->position.y == counter->position.y) {
+            handle_combat(shm, counter, c);
         }
     }
 }
-
-
 
 
 int main(void) {
     shm_model_t *shm = shm_attach();
     if (!shm) {
-        perror("shm_attach counterintelligence");
+        perror("counterintelligence shm_attach");
         return EXIT_FAILURE;
     }
 
@@ -120,7 +138,7 @@ int main(void) {
         counterintel_step(shm);
         sem_post(&shm->mutex);
 
-        usleep(100000);
+        usleep(100000); /* 100 ms */
     }
 
     shm_detach(shm);
