@@ -17,6 +17,20 @@ static int manhattan(position_t a, position_t b) {
     return abs(a.x - b.x) + abs(a.y - b.y);
 }
 
+static bool is_near_company(shm_model_t *shm, position_t pos) {
+    for (int x = 0; x < 7; x++) {
+        for (int y = 0; y < 7; y++) {
+            internal_building_t *b = &shm->city.cells[x][y];
+            if (b->public_info.type == BUILDING_COMPANY) {
+                if (manhattan(pos, b->public_info.pos) <= 1) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 
 
 int main(int argc, char *argv[]) {
