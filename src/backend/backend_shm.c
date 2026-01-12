@@ -451,7 +451,7 @@ int add_log_entry(void *context, event_type_t type, const char *message) {
 
 /**
  * @brief A faire
- */
+*/
 static void destroy(struct spy_monitor_api *api) {
     if (api && api->context) {
         shm_detach((shm_model_t *)api->context);
